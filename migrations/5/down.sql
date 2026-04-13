@@ -1,0 +1,1 @@
+DELETE FROM venues WHERE email = 'obeach';

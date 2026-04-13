@@ -1,0 +1,2 @@
+INSERT INTO venues (name, email, password_hash, created_at, updated_at) 
+VALUES ('O Beach Club Venue', 'obeach', '8a2c577ab74cf985b1dc6e7c74085b9119e006977ccbf1810704c4dd4377a8ee', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);

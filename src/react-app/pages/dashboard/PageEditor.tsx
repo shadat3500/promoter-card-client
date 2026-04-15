@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from "react";
+import { loadPublishedPage, savePublishedPage } from "@/react-app/lib/promoterCardLocal";
+import { useAuth } from "@/react-app/hooks/useAuth";
 import {
   Save,
   Copy,
@@ -132,12 +134,6 @@ const initialBlocks: BlockConfig[] = [
     enabled: true,
     expanded: false,
     content: {
-      prize1: "Free Shot",
-      prize2: "50% Off Table Minimum",
-      prize3: "Free Entry",
-      prize4: "2-for-1 Cocktails",
-      prize5: "VIP Upgrade",
-      prize6: "Free Bottle",
       reviewUrl: "https://g.page/review/yourpage",
       reviewPrompt: "Leave a review and mention your server's name!",
     },
@@ -179,6 +175,7 @@ const blockIcons: Record<string, React.ElementType> = {
 };
 
 export default function PageEditor() {
+  const { venue } = useAuth();
   const [blocks, setBlocks] = useState<BlockConfig[]>(initialBlocks);
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("mobile");
   const [hasChanges, setHasChanges] = useState(false);
@@ -211,6 +208,25 @@ export default function PageEditor() {
     return () => clearInterval(interval);
   }, [isRolling]);
 
+  useEffect(() => {
+    const saved = loadPublishedPage(pageSlug);
+    if (saved) {
+      setBlocks(
+        saved.blocks.map((b) => ({
+          ...b,
+          expanded: b.expanded ?? false,
+          label: b.label || b.type,
+        }))
+      );
+      setPromoters(saved.promoters ?? []);
+      setHasChanges(false);
+    } else {
+      setBlocks(initialBlocks);
+      setPromoters([]);
+      setHasChanges(false);
+    }
+  }, [pageSlug]);
+
   const toggleBlock = (id: string) => {
     setBlocks(blocks.map((b) => (b.id === id ? { ...b, enabled: !b.enabled } : b)));
     setHasChanges(true);
@@ -231,29 +247,16 @@ export default function PageEditor() {
 
   const handleSave = async () => {
     if (publishing) return;
-    
+
     setPublishing(true);
-    
+
     try {
-      const heroBlock = blocks.find(b => b.id === "hero");
+      const heroBlock = blocks.find((b) => b.id === "hero");
       const title = heroBlock?.content.headline || pageSlug;
-      
-      const res = await fetch("/api/pages", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          slug: pageSlug,
-          title,
-          blocks,
-          promoters,
-        }),
-      });
-      
-      if (res.ok) {
-        setSaved(true);
-        setHasChanges(false);
-        setTimeout(() => setSaved(false), 2000);
-      }
+      savePublishedPage({ slug: pageSlug, title, blocks, promoters, venue_id: venue?.id });
+      setSaved(true);
+      setHasChanges(false);
+      setTimeout(() => setSaved(false), 2000);
     } catch (err) {
       console.error("Publish failed:", err);
     } finally {
@@ -287,30 +290,25 @@ export default function PageEditor() {
     setDiceValue(3);
   };
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     setUploadingImage(true);
-    
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-      
-      if (res.ok) {
-        const data = await res.json();
-        updateContent("hero", "heroImage", data.url);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result === "string") {
+        updateContent("hero", "heroImage", result);
       }
-    } catch (err) {
-      console.error("Upload failed:", err);
-    } finally {
       setUploadingImage(false);
-    }
+    };
+    reader.onerror = () => {
+      console.error("Upload failed");
+      setUploadingImage(false);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
   };
 
   const enabledBlocks = blocks.filter((b) => b.enabled);

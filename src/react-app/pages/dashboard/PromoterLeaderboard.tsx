@@ -11,14 +11,14 @@ import {
   Star,
 } from "lucide-react";
 import { useAuth } from "@/react-app/hooks/useAuth";
+import {
+  getVenuePromoters,
+  setVenuePromoters,
+  getLeaderboardStats,
+  type VenuePromoterRow,
+} from "@/react-app/lib/promoterCardLocal";
 
-interface VenuePromoter {
-  id: number;
-  name: string;
-  nickname: string | null;
-  is_active: number;
-  created_at: string;
-}
+type VenuePromoter = VenuePromoterRow;
 
 interface PromoterStats {
   promoter_name: string;
@@ -36,71 +36,62 @@ export default function PromoterLeaderboard() {
   const [editingPromoter, setEditingPromoter] = useState<VenuePromoter | null>(null);
   const [formData, setFormData] = useState({ name: "", nickname: "" });
 
-  const fetchPromoters = async () => {
+  const refreshData = () => {
     if (!venue) return;
-    try {
-      const res = await fetch(`/api/venues/${venue.id}/promoters`);
-      const data = await res.json();
-      setPromoters(data);
-    } catch (err) {
-      console.error("Failed to fetch promoters:", err);
-    }
-  };
-
-  const fetchStats = async () => {
-    try {
-      const res = await fetch("/api/promoter-clicks");
-      const data = await res.json();
-      setStats(data.leaderboard || []);
-    } catch (err) {
-      console.error("Failed to fetch stats:", err);
-    }
+    setPromoters(getVenuePromoters(venue.id));
+    setStats(getLeaderboardStats());
   };
 
   useEffect(() => {
-    Promise.all([fetchPromoters(), fetchStats()]).finally(() => setLoading(false));
+    if (!venue) {
+      setLoading(false);
+      return;
+    }
+    refreshData();
+    setLoading(false);
   }, [venue]);
 
-  const handleAdd = async () => {
+  const handleAdd = () => {
     if (!formData.name || !venue) return;
-    try {
-      await fetch(`/api/venues/${venue.id}/promoters`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-      setShowAddModal(false);
-      setFormData({ name: "", nickname: "" });
-      fetchPromoters();
-    } catch (err) {
-      console.error("Failed to add promoter:", err);
-    }
+    const rows = getVenuePromoters(venue.id);
+    const nextId = rows.length ? Math.max(...rows.map((r) => r.id)) + 1 : 1;
+    const row: VenuePromoter = {
+      id: nextId,
+      name: formData.name.trim(),
+      nickname: formData.nickname.trim() || null,
+      is_active: 1,
+      created_at: new Date().toISOString(),
+    };
+    setVenuePromoters(venue.id, [...rows, row]);
+    setShowAddModal(false);
+    setFormData({ name: "", nickname: "" });
+    refreshData();
   };
 
-  const handleEdit = async () => {
+  const handleEdit = () => {
     if (!formData.name || !editingPromoter || !venue) return;
-    try {
-      await fetch(`/api/venues/${venue.id}/promoters/${editingPromoter.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
-      });
-      setEditingPromoter(null);
-      setFormData({ name: "", nickname: "" });
-      fetchPromoters();
-    } catch (err) {
-      console.error("Failed to update promoter:", err);
-    }
+    const rows = getVenuePromoters(venue.id).map((r) =>
+      r.id === editingPromoter.id
+        ? {
+            ...r,
+            name: formData.name.trim(),
+            nickname: formData.nickname.trim() || null,
+          }
+        : r
+    );
+    setVenuePromoters(venue.id, rows);
+    setEditingPromoter(null);
+    setFormData({ name: "", nickname: "" });
+    refreshData();
   };
 
-  const handleDelete = async (id: number) => {
+  const handleDelete = (id: number) => {
     if (!venue || !confirm("Are you sure you want to remove this promoter?")) return;
-    try {
-      await fetch(`/api/venues/${venue.id}/promoters/${id}`, { method: "DELETE" });
-      fetchPromoters();
-    } catch (err) {
-      console.error("Failed to delete promoter:", err);
-    }
+    setVenuePromoters(
+      venue.id,
+      getVenuePromoters(venue.id).filter((r) => r.id !== id)
+    );
+    refreshData();
   };
 
   const getStatsForPromoter = (name: string) => {

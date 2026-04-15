@@ -1,6 +1,10 @@
 import { ArrowRight, Sparkles, Mail, MapPin } from "lucide-react";
 
-export default function FooterCTA() {
+interface Props {
+  onOpenModal: () => void;
+}
+
+export default function FooterCTA({ onOpenModal }: Props) {
   return (
     <>
       {/* Final CTA Section */}
@@ -37,13 +41,13 @@ export default function FooterCTA() {
 
           {/* CTA buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
-            <a href="#pricing" className="inline-flex items-center justify-center gap-2 bg-slate-900 text-white text-lg font-semibold px-10 py-5 rounded-full hover:bg-slate-800 transition-all shadow-xl shadow-slate-900/30">
+            <button onClick={onOpenModal} className="inline-flex items-center justify-center gap-2 bg-slate-900 text-white text-lg font-semibold px-10 py-5 rounded-full hover:bg-slate-800 transition-all shadow-xl shadow-slate-900/30">
               Get Your Card
               <ArrowRight className="w-5 h-5" />
-            </a>
-            <a href="#contact" className="inline-flex items-center justify-center gap-2 bg-white text-slate-900 text-lg font-semibold px-10 py-5 rounded-full hover:bg-white/90 transition-all shadow-lg">
+            </button>
+            <button onClick={onOpenModal} className="inline-flex items-center justify-center gap-2 bg-white text-slate-900 text-lg font-semibold px-10 py-5 rounded-full hover:bg-white/90 transition-all shadow-lg">
               Book a Demo
-            </a>
+            </button>
           </div>
 
           {/* Trust elements */}
@@ -107,7 +111,7 @@ export default function FooterCTA() {
                   </a>
                 </li>
                 <li>
-                  <a href="#" className="hover:text-orange-400 transition-colors">Book a Demo</a>
+                  <button onClick={onOpenModal} className="hover:text-orange-400 transition-colors">Book a Demo</button>
                 </li>
                 <li>
                   <a href="#" className="hover:text-orange-400 transition-colors">Partner Program</a>

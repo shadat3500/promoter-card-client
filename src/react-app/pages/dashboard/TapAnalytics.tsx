@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { getLeaderboardStats } from "@/react-app/lib/promoterCardLocal";
 import {
   Smartphone,
   Users,
@@ -74,10 +75,7 @@ export default function TapAnalytics() {
   const [promoterStats, setPromoterStats] = useState<PromoterStats[]>([]);
 
   useEffect(() => {
-    fetch("/api/promoter-clicks")
-      .then(res => res.json())
-      .then(data => setPromoterStats(data.leaderboard || []))
-      .catch(err => console.error("Failed to fetch promoter stats:", err));
+    setPromoterStats(getLeaderboardStats());
   }, []);
 
   return (

@@ -8,7 +8,11 @@ const navLinks = [
   { label: "FAQ", href: "#faq" },
 ];
 
-export default function Navigation() {
+interface Props {
+  onOpenModal: () => void;
+}
+
+export default function Navigation({ onOpenModal }: Props) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -54,18 +58,18 @@ export default function Navigation() {
 
         {/* Desktop CTA */}
         <div className="hidden md:flex items-center gap-4">
-          <a
-            href="#pricing"
+          <button
+            onClick={onOpenModal}
             className="text-slate-600 hover:text-orange-500 transition-colors duration-300 text-sm font-medium"
           >
             Book a Demo
-          </a>
-          <a
-            href="#pricing"
+          </button>
+          <button
+            onClick={onOpenModal}
             className="px-5 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 text-white font-semibold rounded-xl text-sm transition-all duration-300 hover:from-orange-400 hover:to-amber-400 hover:scale-105 glow-gold-sm"
           >
             Get Started
-          </a>
+          </button>
         </div>
 
         {/* Mobile Menu Button */}
@@ -95,18 +99,18 @@ export default function Navigation() {
             </a>
           ))}
           <div className="flex flex-col gap-3 pt-4 border-t border-slate-200">
-            <a
-              href="#pricing"
+            <button
+              onClick={() => { setIsMobileMenuOpen(false); onOpenModal(); }}
               className="text-center py-3 text-slate-600 hover:text-orange-500 transition-colors"
             >
               Book a Demo
-            </a>
-            <a
-              href="#pricing"
+            </button>
+            <button
+              onClick={() => { setIsMobileMenuOpen(false); onOpenModal(); }}
               className="text-center py-3 bg-gradient-to-r from-orange-500 to-amber-500 text-white font-semibold rounded-xl"
             >
               Get Started
-            </a>
+            </button>
           </div>
         </div>
       </div>

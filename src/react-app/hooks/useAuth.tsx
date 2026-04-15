@@ -1,4 +1,11 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import {
+  findAccountByUsername,
+  registerAccount,
+  getAdminImpersonatedVenue,
+  isAdminImpersonating,
+  clearAdminImpersonation,
+} from '@/react-app/lib/promoterCardLocal';
 
 interface Venue {
   id: number;
@@ -10,92 +17,108 @@ interface Venue {
 
 interface AuthContextType {
   isAuthenticated: boolean;
+  isAdminMode: boolean;           // true when admin is impersonating
   venue: Venue | null;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   register: (name: string, username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
+  exitAdminMode: () => void;      // exit impersonation, return to admin dashboard
   updateVenue: (venue: Venue) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+function toSessionVenue(account: { id: number; name: string; username: string }): Venue {
+  return { id: account.id, name: account.name, username: account.username };
+}
+
+const SESSION_KEY = 'promotercard_venue';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAdminMode, setIsAdminMode] = useState(false);
   const [venue, setVenue] = useState<Venue | null>(null);
 
   useEffect(() => {
-    // Check if venue is already logged in
-    const storedVenue = sessionStorage.getItem('promotercard_venue');
-    if (storedVenue) {
-      try {
-        const parsedVenue = JSON.parse(storedVenue);
-        setVenue(parsedVenue);
+    // Priority 1: admin is impersonating a venue
+    if (isAdminImpersonating()) {
+      const impersonated = getAdminImpersonatedVenue();
+      if (impersonated) {
+        setVenue(toSessionVenue(impersonated));
         setIsAuthenticated(true);
+        setIsAdminMode(true);
+        return;
+      }
+    }
+
+    // Priority 2: normal venue session
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as Venue;
+        setVenue(parsed);
+        setIsAuthenticated(true);
+        setIsAdminMode(false);
       } catch {
-        sessionStorage.removeItem('promotercard_venue');
+        sessionStorage.removeItem(SESSION_KEY);
       }
     }
   }, []);
 
   const login = async (username: string, password: string): Promise<{ success: boolean; error?: string }> => {
-    try {
-      const response = await fetch('/api/venues/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      });
-      
-      const data = await response.json();
-      
-      if (data.success && data.venue) {
-        setIsAuthenticated(true);
-        setVenue(data.venue);
-        sessionStorage.setItem('promotercard_venue', JSON.stringify(data.venue));
-        return { success: true };
-      } else {
-        return { success: false, error: data.error || 'Invalid username or password' };
-      }
-    } catch {
-      return { success: false, error: 'Network error. Please try again.' };
+    const account = findAccountByUsername(username);
+    if (!account || account.password !== password) {
+      return { success: false, error: 'Invalid username or password' };
     }
+    const v = toSessionVenue(account);
+    setIsAuthenticated(true);
+    setIsAdminMode(false);
+    setVenue(v);
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(v));
+    return { success: true };
   };
 
   const register = async (name: string, username: string, password: string): Promise<{ success: boolean; error?: string }> => {
     try {
-      const response = await fetch('/api/venues/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, username, password }),
-      });
-      
-      const data = await response.json();
-      
-      if (data.success && data.venue) {
-        setIsAuthenticated(true);
-        setVenue(data.venue);
-        sessionStorage.setItem('promotercard_venue', JSON.stringify(data.venue));
-        return { success: true };
-      } else {
-        return { success: false, error: data.error || 'Registration failed' };
+      const account = registerAccount(name, username, password);
+      const v = toSessionVenue(account);
+      setIsAuthenticated(true);
+      setIsAdminMode(false);
+      setVenue(v);
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(v));
+      return { success: true };
+    } catch (e) {
+      if (e instanceof Error && e.message === 'USERNAME_TAKEN') {
+        return { success: false, error: 'Username already registered' };
       }
-    } catch {
-      return { success: false, error: 'Network error. Please try again.' };
+      return { success: false, error: 'Registration failed' };
     }
   };
 
   const logout = () => {
     setIsAuthenticated(false);
+    setIsAdminMode(false);
     setVenue(null);
-    sessionStorage.removeItem('promotercard_venue');
+    sessionStorage.removeItem(SESSION_KEY);
+  };
+
+  // Exit admin impersonation and go back to admin dashboard
+  const exitAdminMode = () => {
+    clearAdminImpersonation();
+    setIsAuthenticated(false);
+    setIsAdminMode(false);
+    setVenue(null);
   };
 
   const updateVenue = (updatedVenue: Venue) => {
     setVenue(updatedVenue);
-    sessionStorage.setItem('promotercard_venue', JSON.stringify(updatedVenue));
+    if (!isAdminMode) {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(updatedVenue));
+    }
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, venue, login, register, logout, updateVenue }}>
+    <AuthContext.Provider value={{ isAuthenticated, isAdminMode, venue, login, register, logout, exitAdminMode, updateVenue }}>
       {children}
     </AuthContext.Provider>
   );
@@ -103,8 +126,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuth() {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 }

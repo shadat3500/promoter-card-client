@@ -42,10 +42,10 @@
   },
   "scripts": {
     "db:migrate:local": "wrangler d1 migrations apply 019d53dd-79dc-7003-9316-0235410f2628 --local",
-    "build": "tsc -b && vite build",
+    "build": "node init && tsc -b && vite build",
     "cf-typegen": "wrangler types",
     "check": "tsc && vite build",
-    "dev": "vite",
+    "dev": "node init && vite",
     "knip": "knip",
     "lint": "eslint ."
   }

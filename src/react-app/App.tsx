@@ -20,7 +20,7 @@ import FormBuilderPage from "@/react-app/pages/dashboard/FormBuilderPage";
 import CardsPage from "@/react-app/pages/dashboard/CardsPage";
 import CampaignsPage from "@/react-app/pages/dashboard/CampaignsPage";
 import ReportsPage from "@/react-app/pages/dashboard/ReportsPage";
-import PlaceholderPage from "@/react-app/pages/dashboard/PlaceholderPage";
+import SettingsPage from "@/react-app/pages/dashboard/SettingsPage";
 
 export default function App() {
   return (
@@ -53,7 +53,7 @@ export default function App() {
             <Route path="cards" element={<CardsPage />} />
             <Route path="campaigns" element={<CampaignsPage />} />
             <Route path="reports" element={<ReportsPage />} />
-            <Route path="settings" element={<PlaceholderPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
 
           {/* Public venue landing pages */}

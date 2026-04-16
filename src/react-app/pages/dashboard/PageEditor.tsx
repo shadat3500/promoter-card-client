@@ -180,6 +180,7 @@ export default function PageEditor() {
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("mobile");
   const [hasChanges, setHasChanges] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [pageSlug, setPageSlug] = useState("azure-beach");
   
@@ -249,6 +250,7 @@ export default function PageEditor() {
     if (publishing) return;
 
     setPublishing(true);
+    setSaveError(null);
 
     try {
       const heroBlock = blocks.find((b) => b.id === "hero");
@@ -259,6 +261,7 @@ export default function PageEditor() {
       setTimeout(() => setSaved(false), 2000);
     } catch (err) {
       console.error("Publish failed:", err);
+      setSaveError("Publish failed. Please try again.");
     } finally {
       setPublishing(false);
     }
@@ -320,6 +323,11 @@ export default function PageEditor() {
       <div className="p-6 md:p-8 h-[calc(100vh-2rem)] flex flex-col">
         {/* Header */}
         <div className="flex flex-col gap-4 mb-6">
+          {saveError && (
+            <div className="bg-red-50 border border-red-200 rounded-xl px-4 py-3 text-sm text-red-700">
+              {saveError}
+            </div>
+          )}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <h1 className="font-display text-2xl md:text-3xl font-bold text-slate-800">

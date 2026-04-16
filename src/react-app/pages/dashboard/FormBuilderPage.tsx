@@ -222,6 +222,7 @@ export default function FormBuilderPage() {
   const [fields, setFields] = useState<FormFieldConfig[]>([]);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!venue) return;
@@ -253,10 +254,17 @@ export default function FormBuilderPage() {
   };
 
   const addField = () => {
+    const usedKeys = new Set(fields.map(f => f.field_key));
+    let keyIndex = fields.length + 1;
+    let nextKey = `field_${keyIndex}`;
+    while (usedKeys.has(nextKey)) {
+      keyIndex += 1;
+      nextKey = `field_${keyIndex}`;
+    }
     const newField: FormFieldConfig = {
       id: generateId(),
       label: 'New Field',
-      field_key: `field_${fields.length + 1}`,
+      field_key: nextKey,
       field_type: 'text',
       placeholder: '',
       is_required: false,
@@ -269,16 +277,35 @@ export default function FormBuilderPage() {
 
   const handleSave = () => {
     if (!venue || saving) return;
-    // Auto-generate field keys from labels
-    const withKeys = fields.map(f => ({
-      ...f,
-      field_key: f.field_key || generateKey(f.label),
-    }));
     setSaving(true);
-    setVenueFormFields(venue.id, withKeys);
-    setSaving(false);
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2000);
+    setSaveError(null);
+    try {
+      // Auto-generate field keys from labels and keep them unique
+      const seen = new Set<string>();
+      const withKeys = fields.map((f, index) => {
+        let base = (f.field_key || generateKey(f.label) || `field_${index + 1}`).toLowerCase();
+        let key = base;
+        let suffix = 2;
+        while (seen.has(key)) {
+          key = `${base}_${suffix}`;
+          suffix += 1;
+        }
+        seen.add(key);
+        return {
+          ...f,
+          field_key: key,
+        };
+      });
+      setVenueFormFields(venue.id, withKeys);
+      setFields(withKeys);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } catch (err) {
+      console.error("Save failed:", err);
+      setSaveError("Could not save form fields. Please try again.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const activeCount = fields.filter(f => f.is_active).length;
@@ -288,6 +315,11 @@ export default function FormBuilderPage() {
       <div className="p-6 md:p-8 max-w-3xl mx-auto space-y-6">
 
         {/* Header */}
+        {saveError && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {saveError}
+          </div>
+        )}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl md:text-3xl font-bold text-slate-800">Form Builder</h1>

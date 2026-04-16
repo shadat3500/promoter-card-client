@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Menu, X, Sparkles } from "lucide-react";
+import { Link } from "react-router";
 
 const navLinks = [
   { label: "How It Works", href: "#how-it-works" },
@@ -58,6 +59,12 @@ export default function Navigation({ onOpenModal }: Props) {
 
         {/* Desktop CTA */}
         <div className="hidden md:flex items-center gap-4">
+          <Link
+            to="/promoterlogin"
+            className="text-slate-600 hover:text-orange-500 transition-colors duration-300 text-sm font-medium"
+          >
+            Venue Login
+          </Link>
           <button
             onClick={onOpenModal}
             className="text-slate-600 hover:text-orange-500 transition-colors duration-300 text-sm font-medium"
@@ -99,6 +106,13 @@ export default function Navigation({ onOpenModal }: Props) {
             </a>
           ))}
           <div className="flex flex-col gap-3 pt-4 border-t border-slate-200">
+            <Link
+              to="/promoterlogin"
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="text-center py-3 text-slate-600 hover:text-orange-500 transition-colors"
+            >
+              Venue Login
+            </Link>
             <button
               onClick={() => { setIsMobileMenuOpen(false); onOpenModal(); }}
               className="text-center py-3 text-slate-600 hover:text-orange-500 transition-colors"

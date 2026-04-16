@@ -109,7 +109,7 @@ export default function DashboardLayout() {
 
         {/* Sidebar */}
         <aside
-          className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white border-r shadow-xl lg:shadow-none transform transition-transform duration-300 lg:transform-none flex flex-col ${
+          className={`fixed lg:sticky lg:top-0 lg:h-screen inset-y-0 lg:inset-y-auto left-0 z-50 w-64 bg-white border-r shadow-xl lg:shadow-none transform transition-transform duration-300 lg:transform-none flex flex-col ${
             isAdminMode ? "border-violet-200" : "border-slate-200"
           } ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
         >

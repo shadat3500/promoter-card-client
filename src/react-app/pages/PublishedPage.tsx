@@ -5,6 +5,7 @@ import {
   getVenuePrizes,
   getVenueFormFields,
   getVenueGameConfig,
+  getVenuePromoters,
   selectWeightedPrize,
   incrementPrizeWin,
   saveSubmission,
@@ -189,13 +190,14 @@ interface PageData {
   venue_id?: number;
 }
 
-type GameStep = 'promoter' | 'roll' | 'form' | 'review';
+type GameStep = 'roll' | 'form' | 'review';
 
 export default function PublishedPage() {
   const { slug } = useParams<{ slug: string }>();
   const [pageData, setPageData] = useState<PageData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [gameError, setGameError] = useState<string | null>(null);
 
   // Prize & game state
   const [venuePrizes, setVenuePrizes] = useState<PrizeConfig[]>([]);
@@ -212,9 +214,10 @@ export default function PublishedPage() {
   const [isSpinning, setIsSpinning] = useState(false);
 
   // Flow state
-  const [gameStep, setGameStep] = useState<GameStep>('promoter');
+  const [gameStep, setGameStep] = useState<GameStep>('roll');
   const [hasPlayed, setHasPlayed] = useState(false);
   const [selectedPromoter, setSelectedPromoter] = useState('');
+  const [availablePromoters, setAvailablePromoters] = useState<string[]>([]);
   const [formData, setFormData] = useState<Record<string, string>>({});
 
   const rollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -237,18 +240,25 @@ export default function PublishedPage() {
     const prizes = getVenuePrizes(venueId);
     const fields = getVenueFormFields(venueId);
     const config = getVenueGameConfig(venueId);
+    const promoterRows = getVenuePromoters(venueId);
+    const promoterNames = promoterRows
+      .filter(p => p.is_active === 1)
+      .map(p => p.name.trim())
+      .filter(Boolean);
     setVenuePrizes(prizes);
     setVenueFormFields(fields);
     setGameType(config.game_type);
+    setAvailablePromoters(promoterNames.length ? promoterNames : (data.promoters ?? []).filter(Boolean));
 
     // Init form data
     const init: Record<string, string> = {};
     fields.filter(f => f.is_active).forEach(f => { init[f.field_key] = ''; });
     setFormData(init);
 
-    setGameStep(data.promoters?.length ? 'promoter' : 'roll');
+    setGameStep('roll');
     setHasPlayed(false);
     setWonPrize(null);
+    setGameError(null);
     setDiceValue(3);
     setSpinRotation(0);
     setSelectedPromoter('');
@@ -269,8 +279,12 @@ export default function PublishedPage() {
 
   const playGame = () => {
     if (hasPlayed) return;
+    setGameError(null);
     const prize = selectWeightedPrize(venuePrizes);
-    if (!prize) return;
+    if (!prize) {
+      setGameError("No active prizes are available right now. Please ask staff for help.");
+      return;
+    }
     setWonPrize(prize);
     setHasPlayed(true);
 
@@ -297,13 +311,14 @@ export default function PublishedPage() {
   };
 
   const isFormValid = () => {
-    return venueFormFields
+    const requiredFieldsComplete = venueFormFields
       .filter(f => f.is_active && f.is_required)
       .every(f => formData[f.field_key]?.trim());
+    return requiredFieldsComplete && !!selectedPromoter.trim();
   };
 
   const handleClaim = () => {
-    if (!isFormValid()) return;
+    if (!isFormValid() || !selectedPromoter.trim()) return;
     const venueId = pageData?.venue_id ?? 1;
     if (wonPrize) incrementPrizeWin(venueId, wonPrize.id);
     saveSubmission({
@@ -390,34 +405,7 @@ export default function PublishedPage() {
               <div className="px-6 pb-6">
                 <div className="bg-gradient-to-br from-orange-500 to-amber-500 rounded-2xl p-6">
 
-                  {/* STEP 1: Select promoter (REQUIRED) */}
-                  {gameStep === 'promoter' && pageData.promoters?.length > 0 && (
-                    <div className="bg-white rounded-xl p-6">
-                      <p className="text-slate-700 font-semibold text-center mb-1">Who sent you here?</p>
-                      <p className="text-slate-400 text-sm text-center mb-4">Select the promoter to continue</p>
-                      <select
-                        value={selectedPromoter}
-                        onChange={e => setSelectedPromoter(e.target.value)}
-                        className="w-full px-4 py-3 mb-4 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white"
-                      >
-                        <option value="">Select a promoter…</option>
-                        {pageData.promoters.map(p => <option key={p} value={p}>{p}</option>)}
-                      </select>
-                      <button
-                        onClick={() => { if (selectedPromoter) setGameStep('roll'); }}
-                        disabled={!selectedPromoter}
-                        className={`w-full py-4 font-bold rounded-xl transition-all ${
-                          selectedPromoter
-                            ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg'
-                            : 'bg-slate-200 text-slate-400 cursor-not-allowed'
-                        }`}
-                      >
-                        Continue
-                      </button>
-                    </div>
-                  )}
-
-                  {/* STEP 2a: Dice roll */}
+                  {/* STEP 1a: Dice roll */}
                   {gameStep === 'roll' && gameType === 'dice' && (
                     <div className="text-center">
                       <div className="flex items-center justify-center gap-2 mb-6">
@@ -438,10 +426,11 @@ export default function PublishedPage() {
                       >
                         {isRolling ? 'Rolling…' : '🎲 ROLL THE DICE'}
                       </button>
+                      {gameError && <p className="text-white/90 text-sm mt-3">{gameError}</p>}
                     </div>
                   )}
 
-                  {/* STEP 2b: Spin wheel */}
+                  {/* STEP 1b: Spin wheel */}
                   {gameStep === 'roll' && gameType === 'spin_wheel' && (
                     <div className="text-center">
                       <div className="flex items-center justify-center gap-2 mb-4">
@@ -473,10 +462,11 @@ export default function PublishedPage() {
                       >
                         {isSpinning ? 'Spinning…' : '🎡 SPIN THE WHEEL'}
                       </button>
+                      {gameError && <p className="text-white/90 text-sm mt-3">{gameError}</p>}
                     </div>
                   )}
 
-                  {/* STEP 3: Dynamic form */}
+                  {/* STEP 2: Dynamic form + required promoter selection */}
                   {gameStep === 'form' && wonPrize && (
                     <div className="bg-white rounded-xl p-6">
                       <div className="text-center mb-4">
@@ -488,6 +478,24 @@ export default function PublishedPage() {
                         Enter your details to claim your prize
                       </p>
                       <div className="space-y-3">
+                        <div>
+                          <label className="block text-xs font-medium text-slate-500 mb-1">
+                            Select Promoter <span className="text-red-400 ml-1">*</span>
+                          </label>
+                          <select
+                            value={selectedPromoter}
+                            onChange={e => setSelectedPromoter(e.target.value)}
+                            className="w-full px-4 py-3 border border-slate-200 rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white"
+                          >
+                            <option value="">Select a promoter...</option>
+                            {availablePromoters.map(p => <option key={p} value={p}>{p}</option>)}
+                          </select>
+                          {availablePromoters.length === 0 && (
+                            <p className="text-xs text-red-500 mt-2">
+                              No promoters are configured yet. Please ask venue staff to add promoters before claiming.
+                            </p>
+                          )}
+                        </div>
                         {activeFormFields.map(field => (
                           <div key={field.id}>
                             <label className="block text-xs font-medium text-slate-500 mb-1">
@@ -501,9 +509,9 @@ export default function PublishedPage() {
                       </div>
                       <button
                         onClick={handleClaim}
-                        disabled={!isFormValid()}
+                        disabled={!isFormValid() || availablePromoters.length === 0}
                         className={`w-full mt-4 py-4 font-bold rounded-xl transition-all ${
-                          isFormValid()
+                          isFormValid() && availablePromoters.length > 0
                             ? 'bg-gradient-to-r from-orange-500 to-amber-500 text-white shadow-lg'
                             : 'bg-slate-200 text-slate-400 cursor-not-allowed'
                         }`}
@@ -513,7 +521,7 @@ export default function PublishedPage() {
                     </div>
                   )}
 
-                  {/* STEP 4: Prize reveal */}
+                  {/* STEP 3: Prize reveal */}
                   {gameStep === 'review' && wonPrize && (
                     <div className="bg-white rounded-xl p-6 text-center">
                       {/* Prize image */}
